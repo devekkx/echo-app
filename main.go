@@ -21,6 +21,7 @@ func main() {
 	})
 
 	e.GET("/users", getUsers)
+	e.POST("/users", createUser)
 
 	if err := e.Start(":8080"); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
@@ -30,6 +31,23 @@ func main() {
 type User struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+}
+
+type CreateUser struct {
+	Name  string `json:"name"`
+	Email string `json:"email"`
+}
+
+func createUser(c *echo.Context) error {
+	var dto CreateUser
+	if err := c.Bind(&dto); err != nil {
+		return echo.ErrBadRequest
+	}
+
+	return c.JSON(http.StatusCreated, User{
+		ID:   uuid.New(),
+		Name: dto.Name,
+	})
 }
 
 func getUsers(c *echo.Context) error {
