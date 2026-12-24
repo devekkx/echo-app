@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"mime"
 	"net/http"
 	"uuid"
 
@@ -40,22 +42,38 @@ type CreateUser struct {
 }
 
 func createUser(c *echo.Context) error {
-	//Throw error if content type isn't application/json
-	contentType := c.Request().Header.Get("Content-Type")
-	if contentType != "application/json" {
-		return echo.NewHTTPError(http.StatusUnsupportedMediaType, "Content-Type not supported")
-	}
-
 	var dto CreateUser
-	if err := c.Bind(&dto); err != nil {
+	//Handle application/json and multipart/form-data content types separately
+	cType := c.Request().Header.Get("Content-Type")
+
+	contentType, _, err := mime.ParseMediaType(cType)
+	fmt.Println("Content type:", contentType)
+	if err != nil {
 		return echo.ErrBadRequest
 	}
+	if contentType == "application/json" {
+		if err := c.Bind(&dto); err != nil {
+			return echo.ErrBadRequest
+		}
+		return c.JSON(http.StatusCreated, User{
+			ID:    uuid.New(),
+			Name:  dto.Name,
+			Email: &dto.Email,
+		})
+	}
 
-	return c.JSON(http.StatusCreated, User{
-		ID:    uuid.New(),
-		Name:  dto.Name,
-		Email: &dto.Email,
-	})
+	if contentType == "multipart/form-data" {
+		name := c.FormValue("name")
+		email := c.FormValue("email")
+
+		return c.JSON(http.StatusCreated, User{
+			ID:    uuid.New(),
+			Name:  name,
+			Email: &email,
+		})
+	}
+
+	return echo.NewHTTPError(http.StatusUnsupportedMediaType, "Unsupported Media Type: "+contentType)
 }
 
 func getUsers(c *echo.Context) error {
